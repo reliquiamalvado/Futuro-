@@ -30,7 +30,7 @@
 #define DC_API_URL "https://miqjabshccauhvzcqzle.supabase.co/functions/v1/device-api"
 #endif
 
-#define FIRMWARE_VERSAO "2.0.0"
+#define FIRMWARE_VERSAO "2.1.0"
 #define PINO_BOOT 0              // botão BOOT das placas ESP32
 #define MAX_RELES 4
 
@@ -227,6 +227,10 @@ void paginaInicial(const String& erro = "") {
   h += "<input name=ssid2 placeholder=\"Ou digite o nome da rede\" style=margin-top:8px>";
   h += "<label>Senha do Wi-Fi</label><input name=senha type=password autocomplete=off>";
   h += "<label>Código de pareamento (aparece no app)</label><input name=codigo maxlength=8 required autocapitalize=characters placeholder=\"EX: K7M2Q9XA\" style=\"text-transform:uppercase;letter-spacing:4px;font-family:monospace\">";
+  h += "<label>Qual é a placa?</label><select name=placa>"
+       "<option value=x2>ESP32 Relay X2 (placa azul com 2 relés)</option>"
+       "<option value=kit>ESP32 DevKit + módulo de relé separado</option>"
+       "<option value=manual>Outra (usar as opções do instalador)</option></select>";
   h += "<details><summary>Opções do instalador</summary>";
   h += "<label>Pinos dos relés (GPIO, separados por vírgula)</label><input name=reles value=\"26,27,25,33\">";
   h += "<label>Pinos dos sensores de fechado (-1 = sem sensor)</label><input name=sensF value=\"-1,-1,-1,-1\">";
@@ -281,9 +285,19 @@ void salvarConfiguracao() {
   prefs.putString("senha", senha);
   prefs.putString("dev", doc["device_id"].as<const char*>());
   prefs.putString("seg", doc["secret"].as<const char*>());
-  prefs.putString("reles", portal.arg("reles").length() ? portal.arg("reles") : "26,27,25,33");
+  // Modelos conhecidos já vêm com os pinos certos; "Outra" usa as opções do instalador.
+  String placa = portal.arg("placa");
+  if (placa == "x2") {            // ESP32 Relay X2: relés nos GPIO 16 e 17, ligam com nível alto
+    prefs.putString("reles", "16,17,-1,-1");
+    prefs.putBool("baixo", false);
+  } else if (placa == "kit") {    // DevKit + módulo de relé comum: GPIO 26/27, ligam com nível baixo
+    prefs.putString("reles", "26,27,25,33");
+    prefs.putBool("baixo", true);
+  } else {
+    prefs.putString("reles", portal.arg("reles").length() ? portal.arg("reles") : "26,27,25,33");
+    prefs.putBool("baixo", portal.arg("baixo") != "0");
+  }
   prefs.putString("sensF", portal.arg("sensF").length() ? portal.arg("sensF") : "-1,-1,-1,-1");
-  prefs.putBool("baixo", portal.arg("baixo") != "0");
   prefs.end();
 
   paginaResultado(true, "Pronto! Equipamento conectado. Pode voltar para o app: em alguns segundos ele aparece como Online.");
