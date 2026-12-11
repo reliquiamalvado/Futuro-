@@ -1,0 +1,15 @@
+{
+  "titulo": "Por que não pode colocar metal no micro-ondas?",
+  "cenas": [
+    { "id": "gancho",    "fala": "Colocar uma marmita de alumínio no micro-ondas pode virar isso aqui.", "rotulo": "PERIGO", "destaques": ["alumínio"] },
+    { "id": "ze_entra",  "fala": "Calma! Antes do perigo, olha o que acontece lá dentro.", "destaques": ["dentro"] },
+    { "id": "magnetron", "fala": "O micro-ondas tem uma peça chamada magnetron, que dispara ondas invisíveis.", "rotulo": "MAGNETRON", "destaques": ["magnetron", "ondas"] },
+    { "id": "agua",      "fala": "Essas ondas fazem a água da comida vibrar bilhões de vezes por segundo. E essa vibração vira calor.", "rotulo": "ÁGUA VIBRANDO = CALOR", "destaques": ["água", "calor"] },
+    { "id": "eletrons",  "fala": "Só que no metal é diferente. As ondas empurram os elétrons de um lado para o outro.", "rotulo": "ELÉTRONS", "destaques": ["metal", "elétrons"] },
+    { "id": "faisca",    "fala": "E eles se acumulam nas pontas. Quando junta demais, pá! Vira faísca.", "rotulo": "FAÍSCA", "destaques": ["pontas", "faísca"] },
+    { "id": "fogo",      "fala": "Se tiver papel ou gordura por perto, essa faísca vira fogo.", "rotulo": "FOGO", "destaques": ["fogo"] },
+    { "id": "grade",     "fala": "E o mais curioso: o micro-ondas é feito de metal por dentro. Essa grade na porta prende as ondas lá dentro.", "rotulo": "GRADE DE METAL", "destaques": ["grade", "metal"] },
+    { "id": "solucao",   "fala": "Então use vidro, cerâmica ou plástico próprio. Metal, nunca!", "rotulo": "VIDRO SIM · METAL NÃO", "destaques": ["vidro", "nunca"] },
+    { "id": "final",     "fala": "Segue aí, que no próximo eu explico por que o ovo explode no micro-ondas!", "rotulo": "PARTE 2", "destaques": ["ovo"] }
+  ]
+}
