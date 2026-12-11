@@ -239,8 +239,8 @@ function rosto(pele) {
   const g = c.getContext("2d");
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   let ultimo = "";
-  function desenha(exp, olho, boca) {
-    const chave = exp + olho + boca; if (chave === ultimo) return; ultimo = chave;
+  function desenha(exp, olho, boca, sujo = 0) {
+    const chave = exp + olho + boca + sujo; if (chave === ultimo) return; ultimo = chave;
     g.fillStyle = pele; g.fillRect(0, 0, 256, 256);
     g.fillStyle = "rgba(255,90,110,0.35)"; g.beginPath(); g.arc(58, 165, 22, 0, 7); g.arc(198, 165, 22, 0, 7); g.fill();
     // sobrancelhas
@@ -261,6 +261,10 @@ function rosto(pele) {
     else if (boca === "aberta") { g.beginPath(); g.ellipse(128, 190, 28, 20, 0, 0, 7); g.fill(); g.fillStyle = "#ff7a8a"; g.beginPath(); g.ellipse(128, 200, 15, 7, 0, 0, 7); g.fill(); }
     else if (boca === "sorriso") { g.beginPath(); g.moveTo(88, 172); g.quadraticCurveTo(128, 240, 168, 172); g.closePath(); g.fill(); g.fillStyle = "#fff"; g.fillRect(98, 172, 60, 11); }
     else if (boca === "o") { g.beginPath(); g.ellipse(128, 192, 16, 23, 0, 0, 7); g.fill(); }
+    if (sujo) { // respingos de ovo
+      for (let i = 0; i < 9; i++) { const x = 30 + hash(i) * 196, y = 30 + hash(i + 20) * 200, r = 10 + hash(i + 40) * 26;
+        g.fillStyle = i % 3 ? "#ffd21f" : "#fffbe8"; g.beginPath(); g.arc(x, y, r, 0, 7); g.arc(x + r * 0.7, y + r * 0.4, r * 0.6, 0, 7); g.fill(); }
+    }
     tex.needsUpdate = true;
   }
   return { tex, desenha };
@@ -301,7 +305,7 @@ function personagem(o) {
 const ze = personagem({ pele: "#c98d5f", camisa: "#ffb627", calca: "#2f6fd6", macacao: true, bone: "#e63946", luva: null });
 const tonho = personagem({ pele: "#f1c7a0", camisa: "#8ecdf4", calca: "#8ecdf4", listras: "#ffffff", cabelo: "#5a3a22" });
 
-function posar(p, t, { pose = "parado", exp = "normal", fala = false, piscar = true, olhar = 0 } = {}) {
+function posar(p, t, { pose = "parado", exp = "normal", fala = false, piscar = true, olhar = 0, sujo = 0 } = {}) {
   const [be, bd] = p.bracos, [pe, pd] = p.pernas;
   for (const b of [be, bd]) b.rotation.set(0, 0, 0);
   pe.rotation.set(0, 0, 0); pd.rotation.set(0, 0, 0);
@@ -332,7 +336,7 @@ function posar(p, t, { pose = "parado", exp = "normal", fala = false, piscar = t
   if (piscar === "piscada") olho = "piscada";
   let boca = exp === "susto" ? "o" : exp === "feliz" ? "sorriso" : "fechada";
   if (fala) boca = Math.floor(t * 11) % 2 ? "aberta" : (exp === "feliz" ? "sorriso" : "fechada");
-  p.rosto.desenha(exp, olho, boca);
+  p.rosto.desenha(exp, olho, boca, sujo);
 }
 
 // ---------- overlay HTML ----------
@@ -342,9 +346,11 @@ const norm = (s) => s.toLowerCase().replace(/[^\wà-ÿ]/g, "");
 
 function overlay(t, cena, lt) {
   // rótulo amarelo
-  if (cena.rotulo && lt > 0.2) {
+  let ini = 0.2;
+  if (cena.rotulo_palavra) { const p = cena.palavras.find((w) => norm(w.w).startsWith(norm(cena.rotulo_palavra))); if (p) ini = p.t0 - cena.t0; }
+  if (cena.rotulo && lt > ini) {
     elRotulo.textContent = cena.rotulo; elRotulo.style.display = "block";
-    elRotulo.style.transform = `scale(${pop(k(lt, 0.2, 0.55))}) rotate(${-2 + Math.sin(t * 3) * 0.8}deg)`;
+    elRotulo.style.transform = `scale(${pop(k(lt, ini, ini + 0.35))}) rotate(${-2 + Math.sin(t * 3) * 0.8}deg)`;
   } else elRotulo.style.display = "none";
   // legenda palavra por palavra
   let atual = null;
@@ -404,6 +410,8 @@ function padrao() {
   tonho.g.position.set(0.95, 0, 0.45); tonho.g.rotation.set(0, -0.35, 0);
   ze.g.position.set(-1.0, 0, 0.45); ze.g.rotation.set(0, 0.3, 0);
   elFlash.style.opacity = 0; elAlerta.style.display = "none"; elCerto.style.display = "none"; elErrado.style.display = "none";
+  renderer.domElement.style.filter = "";
+  for (const r of resets) r();
 }
 function ligado(intens = 1) { luzInterna.intensity = 0.7 * intens; cavMat.emissiveIntensity = 0.06 * intens; visor.material.color.set("#3dff6a"); vidroFundo.material.opacity = 0.3; }
 function raioX(lt) { porta.visible = false; painel.visible = false; magnetron.visible = true; divMat.opacity = 0.3; casco.opacity = 0.5; casco.depthWrite = false; }
@@ -581,6 +589,17 @@ const CENAS = {
     cam(v3(lerp(-0.3, -0.45, z), lerp(1.7, 1.72, z), lerp(2.9, 2.3, z)), v3(-0.5, 1.45, 0.4));
   },
 };
+
+// ---------- cenas de outros vídeos (roteiro com "cenas_js") ----------
+const resets = [];
+if (timeline.cenas_js) {
+  const ctx = { THREE, scene, camera, renderer, MW, conteudo, porta, painel, prato, vidroMat, vidroFundo, cavMat, magnetron, magMat, luzInterna, luzFaisca, luzFogo,
+    ze, tonho, posar, cam, mundo, naTela, ponto, fumaca, fumacas, ligado, raioX, raio, ondas, caminho, falando, caixa, mat, canvasTex,
+    k, lerp, suave, pop, hash, v3, lerpV, clamp, elFlash, LX0, LX1, CY0, CY1, CZ0, CZ1 };
+  const mod = (await import("./" + timeline.cenas_js)).default(ctx);
+  Object.assign(CENAS, mod.cenas);
+  if (mod.reset) resets.push(mod.reset);
+}
 
 // ---------- API ----------
 window.duracao = timeline.duracao;

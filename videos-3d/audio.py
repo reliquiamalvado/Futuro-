@@ -115,6 +115,47 @@ def sfx_zumbido(dur):
     return y * np.minimum(1, np.minimum(t / 0.2, (dur - t) / 0.2))
 
 
+def sfx_bum():
+    n = int(1.6 * SR); t = np.arange(n) / SR
+    grave = np.sin(2 * np.pi * (70 - 30 * t) * t) * np.exp(-t / 0.35)
+    ruido = rng.standard_normal(n) * np.exp(-t / 0.12)
+    estalo = np.zeros(n); estalo[:600] = rng.standard_normal(600) * env(600, 0.0002, 0.004) * 2
+    return 0.9 * np.tanh(1.5 * (grave + 0.6 * ruido + estalo))
+
+
+def sfx_rebobina(dur=1.0):
+    n = int(dur * SR); t = np.arange(n) / SR
+    f = 900 + 1400 * np.sin(np.pi * t / dur)
+    s = 2 * ((np.cumsum(f) / SR) % 1) - 1
+    return 0.13 * (s + 0.3 * rng.standard_normal(n)) * np.minimum(1, np.minimum(t / 0.05, (dur - t) / 0.1))
+
+
+def sfx_coracao(dur, bpm=80):
+    n = int(dur * SR); y = np.zeros(n); per = 60 / bpm
+    bat = lambda: (lambda m: np.sin(2 * np.pi * 55 * np.arange(m) / SR) * env(m, 0.003, 0.05))(int(0.25 * SR))
+    t = 0.0
+    while t < dur - 0.4:
+        for off, g in ((0, 1.0), (0.22, 0.7)):
+            i = int((t + off) * SR); s = bat(); y[i:i + len(s)] += g * s[: n - i]
+        t += per
+    return 0.6 * y
+
+
+def sfx_borbulha(dur, densidade=12):
+    n = int(dur * SR); y = np.zeros(n)
+    for _ in range(int(dur * densidade)):
+        m = int(0.05 * SR); i = rng.integers(0, max(1, n - m)); tt = np.arange(m) / SR
+        f0 = rng.uniform(300, 700)
+        y[i:i + m] += np.sin(2 * np.pi * (f0 + 3000 * tt) * tt) * env(m, 0.002, 0.015)
+    return 0.15 * y
+
+
+def sfx_tensao(dur):
+    n = int(dur * SR); t = np.arange(n) / SR
+    f = 110 * 2 ** (t / dur)
+    return 0.07 * np.sin(2 * np.pi * np.cumsum(f) / SR) * (t / dur)
+
+
 # ---------- trilha: ukulele sintetizado (Karplus-Strong) ----------
 def pluck(freq, dur, brilho=0.996):
     n = int(dur * SR); p = int(SR / freq)
@@ -150,6 +191,13 @@ def trilha(dur):
     y /= np.abs(y).max() + 1e-9
     fade = np.minimum(1, (len(y) - np.arange(len(y))) / (1.0 * SR))
     return 0.10 * y * fade
+
+
+def bum_t(c):
+    for p in c["palavras"]:
+        if re.sub(r"[^\wà-ÿ]", "", p["w"].lower()).startswith("pá"):
+            return p["t0"]
+    return c["t0"] + (c["t1"] - c["t0"]) * 0.7
 
 
 def main():
@@ -189,15 +237,31 @@ def main():
             "fogo": lambda: (por(c["t0"], sfx_faisca(0.6)), por(c["t0"] + 0.3, sfx_fogo(d - 0.3))),
             "solucao": lambda: (por(c["t0"] + d * 0.62, sfx_erro()), por(c["t0"] + d * 0.3, sfx_ding())),
             "final": lambda: por(c["t0"] + 0.3, sfx_ding(), 0.6),
+            # vídeo do ovo
+            "ovo_gancho": lambda: (por(c["t0"] + 1.3, sfx_bip()), por(c["t0"] + 1.35, sfx_zumbido(d - 1.4))),
+            "ovo_spoiler": lambda: (por(c["t0"] + 0.65, sfx_bum(), 0.8), por(c["t0"] + d * 0.5, sfx_rebobina(d * 0.25 + 0.1)), por(c["t0"] + d * 0.75, sfx_zumbido(d * 0.25))),
+            "ovo_raiox": lambda: (por(c["t0"], sfx_zumbido(d)), por(c["t0"], sfx_borbulha(d, 6))),
+            "ovo_gema": lambda: (por(c["t0"], sfx_zumbido(d)), por(c["t0"], sfx_borbulha(d, 16)), por(c["t0"], sfx_tensao(d))),
+            "ovo_detalhe": lambda: por(c["t0"], sfx_coracao(d, 70)),
+            "ovo_tira": lambda: (por(c["t0"], sfx_bip()), por(c["t0"] + 0.2, sfx_bip()), por(c["t0"] + 0.4, sfx_bip()), por(c["t0"] + 0.5, sfx_coracao(d - 0.5, 100))),
+            "ovo_bum": lambda: (por(c["t0"], sfx_coracao(max(0.3, bum_t(c) - c["t0"]), 130)), por(bum_t(c), sfx_bum())),
         }
         if c["id"] in efeitos: efeitos[c["id"]]()
     musica = trilha(total + 1)
+    # abaixa a trilha nos momentos de tensão
+    vol = np.ones(len(musica))
+    for c in cenas:
+        if c.get("tensao"):
+            i0, i1 = int(c["t0"] * SR), int(c["t1"] * SR)
+            vol[i0:i1] = 0.2
+    vol = np.convolve(vol, np.ones(4410) / 4410, "same")
+    musica = musica * vol
     mix[: len(musica)] += musica[: len(mix)]
     mix = np.tanh(mix * 1.1) * 0.9
     with wave.open(os.path.join(saida, "audio.wav"), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes((mix * 32767).astype(np.int16).tobytes())
-    json.dump({"titulo": dados["titulo"], "duracao": round(total, 3), "cenas": cenas},
+    json.dump({"titulo": dados["titulo"], "cenas_js": dados.get("cenas_js"), "duracao": round(total, 3), "cenas": cenas},
               open(os.path.join(saida, "timeline.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"ok: {total:.1f}s, {len(cenas)} cenas")
 

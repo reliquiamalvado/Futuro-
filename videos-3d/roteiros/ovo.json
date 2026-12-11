@@ -1,0 +1,84 @@
+{
+  "titulo": "Por que o ovo explode no micro-ondas?",
+  "cenas_js": "cenas/ovo.js",
+  "cenas": [
+    {
+      "id": "ovo_gancho",
+      "fala": "Esse ovo vai explodir. Mas não aqui dentro.",
+      "rotulo": "VAI EXPLODIR...",
+      "destaques": [
+        "explodir",
+        "dentro"
+      ]
+    },
+    {
+      "id": "ovo_spoiler",
+      "fala": "Ele explode depois, na mão. Fica até o final que você vai entender.",
+      "rotulo": "DAQUI A POUCO",
+      "destaques": [
+        "mão",
+        "final"
+      ]
+    },
+    {
+      "id": "ovo_raiox",
+      "fala": "O micro-ondas esquenta a água que tem dentro do ovo. E a casca segura tudo lá dentro, igual uma panela de pressão.",
+      "rotulo": "CASCA = PANELA DE PRESSÃO",
+      "destaques": [
+        "água",
+        "pressão"
+      ]
+    },
+    {
+      "id": "ovo_gema",
+      "fala": "Só que a gema esquenta mais rápido. Formam bolsinhas de água que passam dos cem graus, sem ferver.",
+      "rotulo": "+100 °C SEM FERVER",
+      "destaques": [
+        "gema",
+        "cem",
+        "ferver"
+      ]
+    },
+    {
+      "id": "ovo_detalhe",
+      "fala": "E aqui está o detalhe que quase ninguém sabe.",
+      "rotulo": "O DETALHE",
+      "destaques": [
+        "ninguém"
+      ],
+      "tensao": true
+    },
+    {
+      "id": "ovo_tira",
+      "fala": "Essa água fica quietinha, esperando. Você tira o ovo, ele parece normal. Basta um toque, um furo…",
+      "rotulo": "SÓ FALTA UM TOQUE",
+      "destaques": [
+        "normal",
+        "toque"
+      ],
+      "tensao": true,
+      "rotulo_palavra": "toque"
+    },
+    {
+      "id": "ovo_bum",
+      "fala": "e ela vira vapor de uma vez só. Pá!",
+      "rotulo": "BUM!",
+      "destaques": [
+        "vapor",
+        "pá"
+      ],
+      "tensao": true,
+      "rotulo_palavra": "pá"
+    },
+    {
+      "id": "ovo_final",
+      "fala": "Então, ovo no micro-ondas, só sem casca e com a gema furada. Manda isso para quem ama ovo cozido!",
+      "rotulo": "SEM CASCA · GEMA FURADA",
+      "destaques": [
+        "casca",
+        "furada",
+        "ovo"
+      ]
+    }
+  ]
+}
