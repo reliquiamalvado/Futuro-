@@ -8,7 +8,7 @@
 //   Authorization: Device <segredo gerado no cadastro>
 //
 // POST /device-api/poll  { "states": {"1": "fechado"}, "info": {"firmware": "1.0.0", "ip": "...", "rssi": -60} }
-//   Long-polling: responde assim que houver comando ou após ~20 s.
+//   Long-polling: responde assim que houver comando ou após ~20 s (firmware 2.2+: ~50 s).
 //   -> { "commands": [{ "id", "action", "channel", "mode", "pulse_ms" }] }
 //
 // POST /device-api/ack   { "command_id": "...", "success": true, "error": null, "states": {...} }
@@ -18,10 +18,10 @@
 //   -> { "device_id": "...", "secret": "..." }
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 
-const LONG_POLL_MS = 20_000;
+import { cleanInfo, cleanStates, longPollMs, parseCredentials, UUID, validPairCode } from "./core.ts";
+
+// Entre uma consulta e outra, só um "tem ordem pendente?" barato; a consulta completa roda quando há ordem.
 const POLL_INTERVAL_MS = 700;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const STATES = new Set(["aberto", "fechado", "movendo", "desconhecido"]);
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -36,37 +36,14 @@ function json(status: number, body: unknown) {
   });
 }
 
-function cleanStates(raw: unknown): Record<string, string> | null {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    const ch = Number(k);
-    if (Number.isInteger(ch) && ch >= 1 && ch <= 16 && typeof v === "string" && STATES.has(v)) {
-      out[String(ch)] = v;
-    }
-  }
-  return Object.keys(out).length ? out : null;
-}
-
-function cleanInfo(raw: unknown): Record<string, string | number> {
-  const out: Record<string, string | number> = {};
-  if (!raw || typeof raw !== "object") return out;
-  const r = raw as Record<string, unknown>;
-  if (typeof r.firmware === "string") out.firmware = r.firmware.slice(0, 40);
-  if (typeof r.ip === "string") out.ip = r.ip.slice(0, 45);
-  if (typeof r.rssi === "number" && Number.isFinite(r.rssi)) out.rssi = Math.round(r.rssi);
-  return out;
-}
-
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const clientIp = (req: Request) => req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
 
 async function authenticate(req: Request): Promise<string | null> {
-  const id = req.headers.get("x-device-id") ?? "";
-  const auth = req.headers.get("authorization") ?? "";
-  const secret = auth.startsWith("Device ") ? auth.slice(7).trim() : "";
-  if (!UUID.test(id) || !/^[0-9a-f]{48}$/.test(secret)) return null;
+  const cred = parseCredentials(req.headers.get("x-device-id"), req.headers.get("authorization"));
+  if (!cred) return null;
+  const { id, secret } = cred;
 
   const { data, error } = await db.rpc("device_auth", { p_device: id, p_secret: secret });
   if (error) throw error;
@@ -80,7 +57,7 @@ async function authenticate(req: Request): Promise<string | null> {
 async function poll(req: Request, deviceId: string, body: Record<string, unknown>) {
   const states = cleanStates(body.states);
   const info = cleanInfo(body.info);
-  const deadline = Date.now() + LONG_POLL_MS;
+  const deadline = Date.now() + longPollMs(info.firmware);
   let first = true;
 
   while (true) {
@@ -96,10 +73,19 @@ async function poll(req: Request, deviceId: string, body: Record<string, unknown
     first = false;
 
     const commands = Array.isArray(data) ? data : [];
-    if (commands.length > 0 || Date.now() + POLL_INTERVAL_MS >= deadline) {
-      return json(200, { commands, server_time: new Date().toISOString() });
+    if (commands.length > 0) return json(200, { commands, server_time: new Date().toISOString() });
+
+    // Espera barata: só pergunta se há ordem pendente (e mantém a placa "online") até a próxima consulta completa.
+    while (true) {
+      if (Date.now() + POLL_INTERVAL_MS >= deadline) {
+        return json(200, { commands: [], server_time: new Date().toISOString() });
+      }
+      await sleep(POLL_INTERVAL_MS);
+      if (req.signal.aborted) return json(499, { commands: [] });
+      const { data: pend, error: e2 } = await db.rpc("device_pending", { p_device: deviceId });
+      if (e2) throw e2;
+      if (pend === true) break;
     }
-    await sleep(POLL_INTERVAL_MS);
   }
 }
 
@@ -133,7 +119,7 @@ Deno.serve(async (req) => {
     if (route === "pair") {
       let code = "";
       try { code = String((await req.json())?.code ?? ""); } catch { /* corpo inválido */ }
-      if (!/^[A-Za-z0-9]{8}$/.test(code)) return json(400, { error: "código inválido" });
+      if (!validPairCode(code)) return json(400, { error: "código inválido" });
       const { data, error } = await db.rpc("pair_device", { p_code: code, p_ip: clientIp(req) });
       if (error) throw error;
       const r = data as { ok: boolean; erro?: string; device_id?: string; secret?: string };

@@ -62,7 +62,7 @@ npm install
 npm run build        # gera web/dist
 ```
 Funciona em Vercel, Netlify ou qualquer hospedagem estática (já inclui
-`vercel.json` e `_redirects`). Configure as variáveis do arquivo `web/.env`.
+`web/vercel.json` e `_redirects`). Configure as variáveis do arquivo `web/.env`.
 
 Para desenvolver localmente: `npm run dev` e abra http://localhost:5173.
 
@@ -106,7 +106,7 @@ como linhas na tabela `device_drivers`.
   segundo fator.
 - **Super Admin** tem acesso total: vê e administra todos os clientes e pode acionar qualquer portão
   (com a mesma confirmação de digital/rosto/senha de abertura; fica destacado na auditoria).
-- **Cabeçalhos de segurança** (`vercel.json`): CSP só com scripts do próprio site, bloqueio de
+- **Cabeçalhos de segurança** (`web/vercel.json`): CSP só com scripts do próprio site, bloqueio de
   iframes (clickjacking), HSTS, `no-referrer` (links de chaves e convites não vazam para outros sites).
 - **Limites de tentativas**: convites inválidos (10/hora por pessoa), registros de falhas de
   equipamentos e de chaves inexistentes (evita encher a auditoria).

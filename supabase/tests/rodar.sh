@@ -11,3 +11,4 @@ for m in supabase/migrations/*.sql; do
   grep -v "create extension if not exists pg_net" "$m" | $P -d dc_teste 2>&1 | grep -v 'already exists' || true
 done
 $P -d dc_teste -f supabase/tests/permissoes.sql 2>&1 | sed -E 's/^psql:[^ ]+ (NOTICE:  )?//'
+bash supabase/tests/fila_portao.sh

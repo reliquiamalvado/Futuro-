@@ -694,4 +694,20 @@ select device_set_states('00000000-0000-0000-0000-0000000000f3', '{"1":"aberto"}
 select pg_temp.ok((select count(*) = 1 from commands where gate_id = :'gsens' and source = 'manual'),
                   'estado repetido não duplica o registro');
 
+-- ---------- AUDITORIA: ORDEM SEM CONFIRMAÇÃO E ESPERA LEVE DA PLACA ----------
+reset role;
+update devices set last_seen_at = now() - interval '1 minute' where id = '00000000-0000-0000-0000-0000000000f3';
+insert into commands (org_id, gate_id, device_id, action, status, source, sent_at, created_at)
+values ('00000000-0000-0000-0000-0000000000f1', :'gsens', '00000000-0000-0000-0000-0000000000f3', 'pulso', 'enviado', 'app',
+        now() - interval '2 minutes', now() - interval '2 minutes') returning id as cmd_perdido \gset
+select pg_temp.ok(device_pending('00000000-0000-0000-0000-0000000000f3') = false, 'sem ordem pendente, a espera leve responde "não"');
+select pg_temp.ok((select last_seen_at > now() - interval '5 seconds' from devices where id = '00000000-0000-0000-0000-0000000000f3'),
+                  'a espera leve mantém a placa online');
+select device_poll('00000000-0000-0000-0000-0000000000f3', null, null);
+update commands set created_at = created_at - interval '1 minute' where gate_id = :'gsens' and id <> :'cmd_perdido';
+select pg_temp.ok((select status = 'expirado' from commands where id = :'cmd_perdido'), 'ordem entregue e nunca confirmada expira (não fica "Enviado" para sempre)');
+select pg_temp.ok((enqueue_command(:'gsens', 'pulso', null, null, 'app', null))->>'ok' = 'true', 'placa online recebe a ordem');
+select pg_temp.ok(device_pending('00000000-0000-0000-0000-0000000000f3') = true, 'a espera leve vê a ordem pendente');
+select pg_temp.ok((enqueue_command(:'gsens', 'pulso', null, null, 'app', null))->>'ok' = 'false', 'segundo toque logo em seguida é recusado');
+
 \echo TODOS_OS_TESTES_PASSARAM

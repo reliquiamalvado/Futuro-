@@ -30,7 +30,7 @@
 #define DC_API_URL "https://miqjabshccauhvzcqzle.supabase.co/functions/v1/device-api"
 #endif
 
-#define FIRMWARE_VERSAO "2.1.0"
+#define FIRMWARE_VERSAO "2.2.0"
 #define PINO_BOOT 0              // botão BOOT das placas ESP32
 #define MAX_RELES 4
 
@@ -132,6 +132,11 @@ void verificarBotaoReset() {
     }
     delay(20);
   }
+}
+
+// Confere o botão BOOT numa tarefa própria: funciona mesmo durante a espera longa pelo servidor.
+void tarefaBotao(void*) {
+  for (;;) { verificarBotaoReset(); vTaskDelay(pdMS_TO_TICKS(50)); }
 }
 
 // ------------------------------------------------------------- rede e nuvem
@@ -361,7 +366,8 @@ void ciclo() {
   String corpo, resposta;
   serializeJson(req, corpo);
 
-  int codigo = postar("poll", corpo, resposta, 30000, true);
+  // O servidor segura a pergunta até 50 s (firmware 2.2+): esperamos até 60 s.
+  int codigo = postar("poll", corpo, resposta, 60000, true);
   if (codigo == 200) {
     esperaErro = 2000;
     falhas401 = 0;
@@ -380,7 +386,7 @@ void ciclo() {
     esperaErro = min<unsigned long>(esperaErro * 2, 30000);
   }
   unsigned long inicio = millis();
-  while (millis() - inicio < esperaErro) { verificarBotaoReset(); delay(50); }
+  while (millis() - inicio < esperaErro) delay(50);
 }
 
 // ------------------------------------------------------------- principal
@@ -391,6 +397,7 @@ void setup() {
   Serial.printf("\nAuggeControl ESP32 v%s\n", FIRMWARE_VERSAO);
   carregarConfig();
   prepararPinos();
+  xTaskCreate(tarefaBotao, "botao", 3072, nullptr, 1, nullptr);
   tls.setCACert(DC_ROOT_CA);
 
   if (!cfg.ssid.length() || !cfg.deviceId.length() || !cfg.segredo.length()) {
@@ -408,7 +415,6 @@ void setup() {
 }
 
 void loop() {
-  verificarBotaoReset();
   if (modoConfiguracao) {
     dns.processNextRequest();
     portal.handleClient();
