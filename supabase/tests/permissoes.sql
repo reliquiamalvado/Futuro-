@@ -243,7 +243,17 @@ select (create_home('Casa do João', 'Rua A, 1'))->>'org_id' as home_org, (creat
 select pg_temp.ok((select count(*) = 2 from residence_members where user_id = auth.uid() and role = 'titular' and status = 'ativo'),
                   'dono vira titular das próprias casas');
 select pg_temp.ok(is_org_admin(:'home_org'), 'dono administra a própria casa');
+select pg_temp.ok(pg_temp.erro(format($$select create_device(%L, 'x', 'dc-esp32-https')$$, :'home_org')) is not null,
+                  'dono de casa não instala equipamento (só o administrador)');
+select pg_temp.ok(not can_install(:'home_org'), 'dono de casa não pode instalar');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select pg_temp.ok(can_install(:'home_org'), 'super admin instala na casa do cliente');
 select (r->>'device_id') as hdev from (select create_device(:'home_org', 'ESP32 casa', 'dc-esp32-https') r) x \gset
+select pg_temp.ok(pg_temp.erro(format($$select create_pairing_code(%L)$$, :'hdev')) is null, 'super admin gera código de pareamento da casa');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', false);
+select pg_temp.ok(pg_temp.erro(format($$select create_pairing_code(%L)$$, :'hdev')) is not null, 'dono de casa não gera código de pareamento');
+update devices set name = 'mexido' where id = :'hdev';
+select pg_temp.ok((select name from devices where id = :'hdev') = 'ESP32 casa', 'dono de casa não mexe no equipamento');
 insert into gates (org_id, device_id, name) values (:'home_org', :'hdev', 'Portão da garagem') returning id as hgate \gset
 select pg_temp.ok((select count(*) = 1 from gate_residences where gate_id = :'hgate'), 'portão da casa é liberado automaticamente');
 select pg_temp.ok((select count(*) = 1 from my_gates() where gate_id = :'hgate' and can_operate), 'dono já pode acionar o portão');

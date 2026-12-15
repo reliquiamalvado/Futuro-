@@ -11,7 +11,8 @@ interface NewGate { name: string; channel: number; mode: GateMode }
 
 export default function HomeSetupPage() {
   const nav = useNavigate();
-  const { refresh } = useAuth();
+  const { refresh, canInstall } = useAuth();
+  const [pronto, setPronto] = useState(false);
   const [step, setStep] = useState<Step>(1);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -41,7 +42,8 @@ export default function HomeSetupPage() {
         { org_id: string; residence_id: string };
       setHome(r);
       await refresh();
-      setStep(2);
+      // Instalar o equipamento é tarefa do administrador: o dono da casa termina aqui.
+      if (canInstall) setStep(2); else setPronto(true);
     });
   };
 
@@ -100,7 +102,19 @@ export default function HomeSetupPage() {
 
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
 
-      {step === 1 && (
+      {pronto && (
+        <Card className="space-y-4 text-center">
+          <div className="mx-auto grid size-14 place-items-center rounded-full bg-emerald-500/10 text-emerald-600"><Check className="size-7" /></div>
+          <h2 className="text-lg font-semibold">Casa criada!</h2>
+          <p className="text-sm text-slate-500">
+            O portão da sua casa já está cadastrado. A instalação do equipamento é feita pelo <b>administrador AuggeControl</b>:
+            assim que ele instalar, o portão aparece pronto para abrir na tela Início.
+          </p>
+          <Button className="w-full" onClick={() => nav("/", { replace: true })}>Ir para o Início</Button>
+        </Card>
+      )}
+
+      {!pronto && step === 1 && (
         <Card>
           <form onSubmit={createHome} className="space-y-4">
             <Field label="Nome da casa" hint="Ex.: Casa da Família Silva, Casa de Praia">
@@ -109,7 +123,7 @@ export default function HomeSetupPage() {
             <Field label="Endereço (opcional)">
               <Input value={address} onChange={(e) => setAddress(e.target.value)} />
             </Field>
-            <p className="text-xs text-slate-500">Você será o titular: poderá convidar a família, criar chaves para visitantes e gerenciar os portões.</p>
+            <p className="text-xs text-slate-500">Você será o titular: poderá convidar a família, criar chaves para visitantes e ver os portões da casa.</p>
             <Button type="submit" className="w-full" loading={loading}>Continuar</Button>
           </form>
         </Card>

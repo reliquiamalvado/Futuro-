@@ -22,7 +22,7 @@ export async function commandStatus(id: string) {
 type RecentCmd = Command & { gates: { name: string } | null; profiles: { full_name: string | null; email: string | null } | null };
 
 export default function Dashboard() {
-  const { profile, memberships, isAdmin, isTitular, isSuper, adminOrgs, homeOnly, superNeedsMfa } = useAuth();
+  const { profile, memberships, isAdmin, isTitular, isSuper, canInstall, adminOrgs, homeOnly, superNeedsMfa } = useAuth();
   const confirmedCommand = useConfirmedGateCommand();
 
   const gates = useLoad(async () => must(await supabase.rpc("my_gates")) as MyGate[]);
@@ -186,7 +186,7 @@ export default function Dashboard() {
         </div>
         {gates.loading ? <Loading /> : gates.error ? <Alert>{gates.error}</Alert> : gates.data!.length === 0 ? (
           <Empty icon={<DoorClosed className="size-8" />} title="Nenhum portão disponível">
-            {isAdmin
+            {canInstall
               ? <>Cadastre um dispositivo e um portão em <Link className="text-brand-500" to="/dispositivos">Portões e dispositivos</Link> e vincule-o a uma residência.{adminOrgs.length > 0 && " Administradores acionam portões da própria organização."}</>
               : "Quando sua residência tiver portões liberados, eles aparecerão aqui."}
           </Empty>
@@ -199,7 +199,7 @@ export default function Dashboard() {
                   id: g.gate_id, name: g.gate_name, mode: g.mode, state: g.state, online: g.online,
                   lastSeen: g.last_seen_at, deviceName: g.device_name ?? undefined, canOperate: g.can_operate,
                   noDevice: !g.device_id,
-                  setupHref: !g.device_id && (isSuper || adminOrgs.some((o) => o.id === g.org_id)) ? `/instalar?portao=${g.gate_id}` : undefined,
+                  setupHref: !g.device_id && canInstall && (isSuper || adminOrgs.some((o) => o.id === g.org_id && o.kind !== "residencial")) ? `/instalar?portao=${g.gate_id}` : undefined,
                   subtitle: [...new Set([g.residence_name, g.org_name].filter(Boolean))].join(" · "),
                 }}
                 send={(a) => confirmedCommand(g.gate_id, g.gate_name, a)}

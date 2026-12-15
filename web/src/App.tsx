@@ -8,6 +8,7 @@ import { UpdateBanner } from "./components/UpdateBanner";
 import Layout from "./components/Layout";
 import { ForgotPasswordPage, LinkErrorPage, LoginPage, ResetPasswordPage, SignupPage } from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
+import MyGatesPage from "./pages/MyGates";
 import HistoryPage from "./pages/History";
 import InvitePage from "./pages/Invite";
 import ResidencesPage from "./pages/Residences";
@@ -112,8 +113,9 @@ export default function App() {
             <Route path="residencias" element={<Guard allow={(a) => a.isAdmin || a.isTitular}><ResidencesPage /></Guard>} />
             <Route path="residencias/:id" element={<Guard allow={(a) => a.isAdmin || a.isTitular}><ResidenceDetail /></Guard>} />
             <Route path="chaves" element={<Guard allow={(a) => a.isAdmin || a.isTitular}><TempKeysPage /></Guard>} />
-            <Route path="dispositivos" element={<Guard allow={(a) => a.isAdmin}><DevicesPage /></Guard>} />
-            <Route path="instalar" element={<Guard allow={(a) => a.isAdmin}><Suspense fallback={<Loading />}><InstallDevicePage /></Suspense></Guard>} />
+            <Route path="dispositivos" element={<Guard allow={(a) => a.canInstall}><DevicesPage /></Guard>} />
+            <Route path="portoes" element={<MyGatesPage />} />
+            <Route path="instalar" element={<Guard allow={(a) => a.canInstall}><Suspense fallback={<Loading />}><InstallDevicePage /></Suspense></Guard>} />
             <Route path="auditoria" element={<Guard allow={(a) => a.isAdmin}><AuditPage /></Guard>} />
             <Route path="organizacoes" element={<Guard allow={(a) => a.isSuper}><OrganizationsPage /></Guard>} />
           </Route>

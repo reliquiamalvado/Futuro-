@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3, Building2, Cpu, History, Home, KeyRound, LayoutDashboard, LogOut, Megaphone, Moon, ShieldCheck,
-  Sun, UserCheck, UserCircle2, UserCog, Users,
+  Sun, UserCheck, UserCircle2, UserCog, Users, DoorClosed,
 } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { supabase } from "../lib/supabase";
@@ -63,7 +63,7 @@ export function useMenuBadges() {
 }
 
 export default function Layout() {
-  const { profile, isSuper, isAdmin, isTitular, roleLabel, signOut, homeOnly, homeResidenceId } = useAuth();
+  const { profile, isSuper, isAdmin, canInstall, isTitular, roleLabel, signOut, homeOnly, homeResidenceId } = useAuth();
   const { dark, toggle } = useTheme();
   const nav = useNavigate();
   const loc = useLocation();
@@ -75,7 +75,8 @@ export default function Layout() {
     { section: "Casa", to: "/", label: "Início", icon: <Home className="size-5" />, show: true, mobile: "Início" },
     { section: "Casa", to: homeResidenceId ? `/residencias/${homeResidenceId}` : "/residencias", label: "Minha casa", icon: <Users className="size-5" />, show: manager, mobile: "Casa", badge: pending },
     { section: "Casa", to: "/chaves", label: "Chaves temporárias", icon: <KeyRound className="size-5" />, show: manager, mobile: "Chaves" },
-    { section: "Casa", to: "/dispositivos", label: "Portões e equipamentos", icon: <Cpu className="size-5" />, show: isAdmin, mobile: "Portões" },
+    { section: "Casa", to: "/dispositivos", label: "Portões e equipamentos", icon: <Cpu className="size-5" />, show: canInstall, mobile: "Portões" },
+    { section: "Casa", to: "/portoes", label: "Meus portões", icon: <DoorClosed className="size-5" />, show: !canInstall, mobile: "Portões" },
     { section: "Casa", to: "/historico", label: "Acionamentos", icon: <History className="size-5" />, show: true, mobile: manager ? undefined : "Acionamentos" },
     { section: "Conta", to: "/seguranca", label: "Privacidade e segurança", icon: <ShieldCheck className="size-5" />, show: true },
     { section: "Conta", to: "/conta", label: "Minha conta", icon: <UserCircle2 className="size-5" />, show: true, mobile: "Conta" },
@@ -89,7 +90,8 @@ export default function Layout() {
     { section: "Gestão", to: "/moradores", label: "Moradores", icon: <Users className="size-5" />, show: manager },
     { section: "Gestão", to: "/residencias", label: "Residências", icon: <Home className="size-5" />, show: manager, mobile: manager && !isAdmin ? "Residências" : undefined },
     { section: "Gestão", to: "/chaves", label: "Chaves temporárias", icon: <KeyRound className="size-5" />, show: manager },
-    { section: "Gestão", to: "/dispositivos", label: "Portões e dispositivos", icon: <Cpu className="size-5" />, show: isAdmin, mobile: "Portões" },
+    { section: "Gestão", to: "/dispositivos", label: "Portões e dispositivos", icon: <Cpu className="size-5" />, show: canInstall, mobile: "Portões" },
+    { section: "Geral", to: "/portoes", label: "Meus portões", icon: <DoorClosed className="size-5" />, show: !canInstall, mobile: manager ? undefined : "Portões" },
     { section: "Administração", to: "/relatorios", label: "Relatórios", icon: <BarChart3 className="size-5" />, show: isAdmin },
     { section: "Administração", to: "/auditoria", label: "Auditoria", icon: <ShieldCheck className="size-5" />, show: isAdmin },
     { section: "Administração", to: "/administradores", label: "Administradores", icon: <UserCog className="size-5" />, show: isAdmin },

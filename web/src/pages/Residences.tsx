@@ -12,6 +12,7 @@ type Row = Residence & {
 };
 
 export default function ResidencesPage() {
+  const { canInstall } = useAuth();
   const { isAdmin, adminOrgs } = useAuth();
   const [orgFilter, setOrgFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -62,8 +63,10 @@ export default function ResidencesPage() {
       {created && (
         <div className="mb-4">
           <Alert tone="green">
-            <b>{created.name}</b> criada. O portão dela já está em <b>Portões e dispositivos</b>, pronto para adicionar o ESP32.{" "}
-            <Link to={created.gateId ? `/instalar?portao=${created.gateId}` : "/dispositivos"} className="font-semibold underline">Adicionar ESP32 agora</Link>
+            {canInstall ? (<>
+              <b>{created.name}</b> criada. O portão dela já está em <b>Portões e dispositivos</b>, pronto para adicionar o ESP32.{" "}
+              <Link to={created.gateId ? `/instalar?portao=${created.gateId}` : "/dispositivos"} className="font-semibold underline">Adicionar ESP32 agora</Link>
+            </>) : (<><b>{created.name}</b> criada, já com o portão dela. O equipamento é instalado pelo administrador.</>)}
           </Alert>
         </div>
       )}

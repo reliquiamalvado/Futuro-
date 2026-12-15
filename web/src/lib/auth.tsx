@@ -28,6 +28,8 @@ interface AuthState {
   loading: boolean;
   isSuper: boolean;
   isAdmin: boolean;     // admin de alguma organização (ou super admin)
+  /** Pode instalar/gerenciar equipamentos: super admin ou admin de condomínio/empresa (não dono de casa). */
+  canInstall: boolean;
   isTitular: boolean;   // titular ativo de alguma residência
   roleLabel: string;
   /** Só tem casa(s) comuns: o app mostra o menu simplificado. */
@@ -156,6 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Super admin ainda sem 2FA cadastrada: precisa ativar para liberar os poderes.
     const superNeedsMfa = !!profile?.is_super_admin && !isSuper && !needsMfa;
     const isAdmin = isSuper || adminOrgs.length > 0;
+    const canInstall = isSuper || adminOrgs.some((o) => o.kind !== "residencial");
     const isTitular = memberships.some((m) => m.role === "titular" && m.status === "ativo");
     const roleLabel = isSuper ? "Super Admin" : isAdmin ? "Admin" : isTitular ? "Titular"
       : memberships.some((m) => m.status === "ativo") ? "Morador" : "Sem acesso";
@@ -167,7 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const homeResidenceId = homeOnly && activeHomes.length === 1 ? activeHomes[0].residence_id : null;
     return {
       session, profile, memberships, adminOrgs, loading,
-      isSuper, isAdmin, isTitular, roleLabel: homeOnly ? (isTitular ? "Titular da casa" : roleLabel) : roleLabel,
+      isSuper, isAdmin, canInstall, isTitular, roleLabel: homeOnly ? (isTitular ? "Titular da casa" : roleLabel) : roleLabel,
       homeOnly, homeResidenceId, needsMfa, superNeedsMfa, refresh, signOut,
     };
   }, [session, profile, memberships, adminOrgs, loading, aal, refresh, signOut]);

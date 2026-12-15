@@ -46,6 +46,6 @@ function data(role, t, q) {
   }
   return [];
 }
-const ROUTES = ['/', '/historico', '/convite', '/conta', '/seguranca', '/comunicados', '/configurar-casa', '/solicitar-cadastro', '/aprovacoes', '/moradores', '/relatorios', '/administradores', '/residencias', '/residencias/r1', '/chaves', '/dispositivos', '/instalar', '/auditoria', '/organizacoes'];
+const ROUTES = ['/', '/portoes', '/historico', '/convite', '/conta', '/seguranca', '/comunicados', '/configurar-casa', '/solicitar-cadastro', '/aprovacoes', '/moradores', '/relatorios', '/administradores', '/residencias', '/residencias/r1', '/chaves', '/dispositivos', '/instalar', '/auditoria', '/organizacoes'];
 const PUBLIC = ['/ajuda/2fa', '/login', '/cadastro', '/recuperar-senha', '/sobre', '/privacidade', '/termos', '/link-invalido', '/k/token-teste', '/convite/ABCD1234'];
 module.exports = { SB, APP, user, session, ROLES, data, ROUTES, PUBLIC };
