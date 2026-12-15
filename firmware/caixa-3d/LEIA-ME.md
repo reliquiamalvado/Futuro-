@@ -41,3 +41,31 @@
 
 Não prenda a caixa em cima da tampa do motor que precisa ser aberta para manutenção:
 prefira a lateral fixa do motor, o pilar ou a parede ao lado.
+
+---
+
+# Caixa para a placa ESP32 Relay X2 (2 relés)
+
+![Por dentro](relay-x2-por-dentro.png)
+![Fechada](relay-x2-fechada.png)
+
+| Arquivo | O que é |
+|---|---|
+| `caixa-relay-x2.stl` | Corpo: 117 × 81 × 38 mm, 4 postes da tampa, prensa-cabo PG7 na direita, orelhas em cima e embaixo |
+| `tampa-relay-x2.stl` | Tampa com aba de vedação e 4 furos escareados (M3 × 10) |
+| `pezinhos-relay-x2.stl` | 4 pezinhos que seguram a placa 8,6 mm acima do fundo |
+| `gerar_caixa_relay_x2.py` | Gera os 3 STL de novo se precisar mudar alguma medida |
+
+Medidas da placa tiradas por foto (uns 72–77 × 47–54 mm, 18 mm de altura). Por dentro a caixa
+tem 112 × 76 × 36 mm, com folga.
+
+## Como montar (a placa não fica solta)
+
+1. Parafuse os 4 pezinhos nos 4 furos dos cantos da placa: parafuso **M3 × 6** por cima da placa,
+   entrando no furo do pezinho.
+2. Passe **cola epóxi** (ou cola PU) na base redonda dos pezinhos.
+3. Encaixe a placa dentro do contorno em relevo do fundo, com os bornes verdes virados para o
+   lado do prensa-cabo, e deixe a cola secar.
+
+Assim os pezinhos ficam exatamente onde estão os furos da placa, sem precisar medir.
+Impressão: mesmas configurações da caixa acima (PETG/ASA, 0,2 mm, 3 perímetros, 25 %).
