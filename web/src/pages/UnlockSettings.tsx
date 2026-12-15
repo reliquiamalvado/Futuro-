@@ -308,7 +308,8 @@ export function UnlockSettings() {
               <Button variant="secondary" loading={busy} onClick={addBiometric} disabled={regNeeds === "pin" && !regReady && bioPin.length < 4}>
                 <Fingerprint className="size-4" /> {regNeeds === "pin" && !regReady ? "Confirmar senha" : `Cadastrar ${bioName}`}
               </Button>
-              <p className="text-xs text-slate-500">Funciona com Face ID e Touch ID (iPhone), digital ou rosto (Android) e Windows Hello.</p>
+              <p className="text-xs text-slate-500">Funciona com Face ID e Touch ID (iPhone), digital (Android) e Windows Hello.
+                No Android, o rosto só aparece nos poucos celulares em que o próprio Android o considera seguro (ex.: Pixel 8 ou mais novo); nos demais, como a maioria dos Samsung, use a digital.</p>
             </div>
           ) : inAppBrowser() ? (
             <Alert tone="amber">

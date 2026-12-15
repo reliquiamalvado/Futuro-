@@ -86,6 +86,8 @@ export function biometricName(): string {
   if (/iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "Face ID / Touch ID";
   if (/Mac OS/.test(ua)) return "Touch ID";
   if (/Windows/.test(ua)) return "Windows Hello";
+  // No Android o rosto quase nunca é liberado para sites (só em poucos aparelhos com rosto "seguro").
+  if (/Android/.test(ua)) return "digital";
   return "digital ou rosto";
 }
 
