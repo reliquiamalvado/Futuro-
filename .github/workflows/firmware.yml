@@ -36,7 +36,7 @@ jobs:
 
       - name: Compilar
         run: |
-          arduino-cli compile --fqbn esp32:esp32:esp32 --warnings default \
+          arduino-cli compile --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs --warnings default \
             --export-binaries --output-dir build firmware/auggecontrol-esp32
           ls -la build
 
@@ -45,6 +45,13 @@ jobs:
           VERSAO=$(grep -oP 'FIRMWARE_VERSAO "\K[^"]+' firmware/auggecontrol-esp32/auggecontrol-esp32.ino)
           mkdir -p web/public/firmware
           cp build/auggecontrol-esp32.ino.merged.bin web/public/firmware/auggecontrol-esp32.bin
+          # Programa sozinho (sem bootloader/partições) para a atualização pela internet
+          cp build/auggecontrol-esp32.ino.bin web/public/firmware/auggecontrol-esp32-app.bin
+          SHA=$(sha256sum web/public/firmware/auggecontrol-esp32-app.bin | cut -d' ' -f1)
+          TAM=$(stat -c %s web/public/firmware/auggecontrol-esp32-app.bin)
+          cat > web/public/firmware/ota.json <<JSON
+          {"version":"$VERSAO","url":"https://auggecontrol.vercel.app/firmware/auggecontrol-esp32-app.bin","sha256":"$SHA","size":$TAM}
+          JSON
           cat > web/public/firmware/manifest.json <<JSON
           {
             "name": "AuggeControl ESP32",

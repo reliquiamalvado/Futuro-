@@ -9,6 +9,9 @@
 //
 // Para refazer a configuração: segure o botão BOOT da placa por 5 segundos.
 //
+// Atualização pela internet (2.3+): a cada 6 h a placa confere OTA_INFO_URL. Se houver versão
+// nova, baixa o programa, confere o SHA-256 e só então troca. Se algo falhar, fica a versão atual.
+//
 // Bibliotecas: placa "esp32" da Espressif (3.x) e ArduinoJson 7.x.
 
 #include <WiFi.h>
@@ -19,6 +22,8 @@
 #include <Preferences.h>
 #include <ArduinoJson.h>
 #include <time.h>
+#include <Update.h>
+#include <mbedtls/sha256.h>
 
 #include "certificados.h"
 
@@ -30,9 +35,15 @@
 #define DC_API_URL "https://miqjabshccauhvzcqzle.supabase.co/functions/v1/device-api"
 #endif
 
-#define FIRMWARE_VERSAO "2.2.0"
+#define FIRMWARE_VERSAO "2.3.0"
 #define PINO_BOOT 0              // botão BOOT das placas ESP32
 #define MAX_RELES 4
+
+#ifndef OTA_INFO_URL
+#define OTA_INFO_URL "https://auggecontrol.vercel.app/firmware/ota.json"
+#endif
+#define OTA_PREFIXO "https://auggecontrol.vercel.app/firmware/"   // só baixa programa daqui
+#define OTA_INTERVALO_MS (6UL * 60UL * 60UL * 1000UL)
 
 Preferences prefs;
 WiFiClientSecure tls;
@@ -389,6 +400,91 @@ void ciclo() {
   while (millis() - inicio < esperaErro) delay(50);
 }
 
+// ------------------------------------------------------------- atualização pela internet
+
+unsigned long proximaChecagemOta = 2UL * 60UL * 1000UL;  // primeira conferência 2 min após ligar
+
+long numeroVersao(const char* v) {
+  int a = 0, b = 0, c = 0;
+  sscanf(v, "%d.%d.%d", &a, &b, &c);
+  return (long)a * 1000000L + (long)b * 1000L + c;
+}
+
+bool baixarEInstalar(const String& url, size_t tamanho, const String& shaEsperado) {
+  HTTPClient http;
+  if (!http.begin(tls, url)) return false;
+  http.setTimeout(20000);
+  int codigo = http.GET();
+  if (codigo != 200) { http.end(); Serial.printf("OTA: download HTTP %d\n", codigo); return false; }
+  int total = http.getSize();
+  if (total <= 0 || (size_t)total != tamanho || !Update.begin(tamanho)) {
+    http.end(); Serial.println("OTA: tamanho inválido ou sem espaço"); return false;
+  }
+  mbedtls_sha256_context sha;
+  mbedtls_sha256_init(&sha);
+  mbedtls_sha256_starts(&sha, 0);
+  WiFiClient* fluxo = http.getStreamPtr();
+  uint8_t buf[1024];
+  size_t lidos = 0;
+  unsigned long ultimo = millis();
+  while (lidos < tamanho && millis() - ultimo < 20000) {
+    size_t disp = fluxo->available();
+    if (!disp) { delay(5); continue; }
+    int n = fluxo->readBytes(buf, min(disp, sizeof(buf)));
+    if (n <= 0) continue;
+    mbedtls_sha256_update(&sha, buf, n);
+    if (Update.write(buf, n) != (size_t)n) break;
+    lidos += n;
+    ultimo = millis();
+  }
+  http.end();
+  uint8_t dig[32];
+  mbedtls_sha256_finish(&sha, dig);
+  mbedtls_sha256_free(&sha);
+  char hex[65];
+  for (int i = 0; i < 32; i++) sprintf(hex + i * 2, "%02x", dig[i]);
+  if (lidos != tamanho || !shaEsperado.equalsIgnoreCase(hex)) {
+    Update.abort();
+    Serial.println("OTA: arquivo incompleto ou SHA-256 diferente; mantendo a versão atual");
+    return false;
+  }
+  if (!Update.end(true)) { Serial.printf("OTA: falha ao finalizar (%s)\n", Update.errorString()); return false; }
+  return true;
+}
+
+void verificarAtualizacao() {
+  if ((long)(millis() - proximaChecagemOta) < 0) return;
+  proximaChecagemOta = millis() + OTA_INTERVALO_MS;
+  HTTPClient http;
+  if (!http.begin(tls, OTA_INFO_URL)) return;
+  http.setTimeout(15000);
+  int codigo = http.GET();
+  String corpo = codigo == 200 ? http.getString() : "";
+  http.end();
+  if (codigo != 200) {
+    Serial.printf("OTA: conferência HTTP %d\n", codigo);
+    proximaChecagemOta = millis() + 30UL * 60UL * 1000UL;  // tenta de novo em 30 min
+    return;
+  }
+  JsonDocument doc;
+  if (deserializeJson(doc, corpo)) return;
+  const char* versao = doc["version"] | "0.0.0";
+  String url = doc["url"] | "";
+  String sha = doc["sha256"] | "";
+  size_t tamanho = doc["size"] | 0;
+  if (numeroVersao(versao) <= numeroVersao(FIRMWARE_VERSAO)) return;
+  if (!url.startsWith(OTA_PREFIXO) || sha.length() != 64 || tamanho < 100000) {
+    Serial.println("OTA: informação de atualização inválida; ignorando");
+    return;
+  }
+  Serial.printf("OTA: versão %s disponível, baixando...\n", versao);
+  if (baixarEInstalar(url, tamanho, sha)) {
+    Serial.println("OTA: atualizado! Reiniciando.");
+    delay(500);
+    ESP.restart();
+  }
+}
+
 // ------------------------------------------------------------- principal
 
 void setup() {
@@ -424,5 +520,6 @@ void loop() {
     delay(1000);
     return;
   }
+  verificarAtualizacao();
   ciclo();
 }
