@@ -23,7 +23,7 @@
 #include <ArduinoJson.h>
 #include <time.h>
 #include <Update.h>
-#include <mbedtls/sha256.h>
+#include <SHA2Builder.h>   // SHA-256 do próprio núcleo ESP32 (3.1+)
 
 #include "certificados.h"
 
@@ -420,9 +420,8 @@ bool baixarEInstalar(const String& url, size_t tamanho, const String& shaEsperad
   if (total <= 0 || (size_t)total != tamanho || !Update.begin(tamanho)) {
     http.end(); Serial.println("OTA: tamanho inválido ou sem espaço"); return false;
   }
-  mbedtls_sha256_context sha;
-  mbedtls_sha256_init(&sha);
-  mbedtls_sha256_starts(&sha, 0);
+  SHA256Builder sha;
+  sha.begin();
   WiFiClient* fluxo = http.getStreamPtr();
   uint8_t buf[1024];
   size_t lidos = 0;
@@ -432,17 +431,14 @@ bool baixarEInstalar(const String& url, size_t tamanho, const String& shaEsperad
     if (!disp) { delay(5); continue; }
     int n = fluxo->readBytes(buf, min(disp, sizeof(buf)));
     if (n <= 0) continue;
-    mbedtls_sha256_update(&sha, buf, n);
+    sha.add(buf, n);
     if (Update.write(buf, n) != (size_t)n) break;
     lidos += n;
     ultimo = millis();
   }
   http.end();
-  uint8_t dig[32];
-  mbedtls_sha256_finish(&sha, dig);
-  mbedtls_sha256_free(&sha);
-  char hex[65];
-  for (int i = 0; i < 32; i++) sprintf(hex + i * 2, "%02x", dig[i]);
+  sha.calculate();
+  String hex = sha.toString();
   if (lidos != tamanho || !shaEsperado.equalsIgnoreCase(hex)) {
     Update.abort();
     Serial.println("OTA: arquivo incompleto ou SHA-256 diferente; mantendo a versão atual");
