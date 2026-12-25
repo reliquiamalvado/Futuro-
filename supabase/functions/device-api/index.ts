@@ -64,11 +64,13 @@ async function poll(req: Request, deviceId: string, body: Record<string, unknown
     // Se o equipamento desconectou, não marca comandos como enviados.
     if (req.signal.aborted) return json(499, { commands: [] });
 
+    const t0 = Date.now();
     const { data, error } = await db.rpc("device_poll", {
       p_device: deviceId,
       p_states: first ? states : null,
       p_info: info,
     });
+    avisarSeLento("device_poll", t0);
     if (error) throw error;
     first = false;
 
@@ -87,6 +89,12 @@ async function poll(req: Request, deviceId: string, body: Record<string, unknown
       if (pend === true) break;
     }
   }
+}
+
+// Alerta de lentidão: aparece nos registros do Supabase (Edge Functions → Logs) com a palavra LENTO.
+function avisarSeLento(nome: string, inicio: number) {
+  const ms = Date.now() - inicio;
+  if (ms > 1000) console.warn(`LENTO: ${nome} levou ${ms} ms`);
 }
 
 async function ack(deviceId: string, body: Record<string, unknown>) {
@@ -142,7 +150,12 @@ Deno.serve(async (req) => {
     }
 
     if (route === "poll") return await poll(req, deviceId, body);
-    if (route === "ack") return await ack(deviceId, body);
+    if (route === "ack") {
+      const t0 = Date.now();
+      const r = await ack(deviceId, body);
+      avisarSeLento("ack", t0);
+      return r;
+    }
     return json(404, { error: "rota não encontrada" });
   } catch (e) {
     console.error(e);
